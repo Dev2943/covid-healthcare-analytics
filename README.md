@@ -4,9 +4,9 @@
 
 ## 🚀 Live Demo
 
-**[View Live Dashboard](https://covid-healthcare-analytics-909492874362.us-central1.run.app)**
+**[View Live Dashboard](https://covid-healthcare-analytics.vercel.app)**
 
-> Deployed on **Google Cloud Run** with Docker — always on, auto-redeploys on every GitHub push.
+> Deployed on **Vercel** as a Docker container, auto-redeploys on every GitHub push. The first visit after a quiet period can take a few seconds while the container starts.
 
 ---
 
@@ -42,7 +42,7 @@ This type of analysis directly enables:
 - **Surge detection logic** — alerts when forecast breaches 1.5× the 14-day baseline
 - **Geospatial choropleths** — world map with date slider and metric selector
 - **Resource utilization tracking** — ICU/hospital occupancy with 80% capacity alert lines
-- **Always-on cloud deployment** — Dockerized on Google Cloud Run
+- **Cloud deployment** — Dockerized on Vercel's Container Runtime
 
 ---
 
@@ -78,7 +78,8 @@ covid-healthcare-analytics/
 │   └── app.py               # Plotly Dash multi-tab interactive dashboard
 │
 ├── prepare_data.py          # Build-time data download + trim (keeps image small)
-├── Dockerfile               # Container config for GCP Cloud Run (+ CmdStan build)
+├── Dockerfile               # Container config for local Docker runs (+ CmdStan build)
+├── Dockerfile.vercel        # Container config used by Vercel (bundled Stan model)
 ├── requirements.txt
 └── README.md
 ```
@@ -105,8 +106,8 @@ The dataset is downloaded and trimmed at **Docker build time** (`prepare_data.py
 | ML forecasting | `Prophet` (Meta) + `cmdstanpy` |
 | Risk simulation | `numpy` (Monte Carlo) |
 | Visualisation | `Plotly`, `Dash`, `Dash Bootstrap Components` |
-| Deployment | `Docker` + `Gunicorn` + `Google Cloud Run` |
-| CI/CD | GitHub → Cloud Build (auto-deploy on push) |
+| Deployment | `Docker` + `Gunicorn` + `Vercel` |
+| CI/CD | GitHub → Vercel (auto-deploy on push) |
 
 ---
 
@@ -148,11 +149,11 @@ python dashboard/app.py
 ```
 Open **http://localhost:8050** in your browser.
 
-> Note: Prophet requires a working CmdStan backend. The Dockerfile handles this automatically for cloud deployment via `python -m cmdstanpy.install_cmdstan`.
+> Note: Prophet requires a working Stan backend. Prophet 1.1.5 ships a precompiled model; `Dockerfile.vercel` smoke-tests it at build time and compiles CmdStan (`python -m cmdstanpy.install_cmdstan`) only if that test fails.
 
 ---
 
-## 🐳 Docker / GCP Deployment
+## 🐳 Docker / Vercel Deployment
 
 ```bash
 # Build the container (downloads + trims data, compiles CmdStan)
@@ -162,7 +163,7 @@ docker build -t covid-dashboard .
 docker run -p 8080:8080 covid-dashboard
 ```
 
-Deployed on **Google Cloud Run** with 2 GiB memory (Prophet is memory-intensive) and minimum 1 instance for always-on availability. Every push to `main` triggers an automatic rebuild via Cloud Build.
+Deployed on **Vercel's Container Runtime** from `Dockerfile.vercel` (gunicorn on `$PORT`, default 80; about 0.6 GB of memory at runtime). Every push to `main` triggers an automatic rebuild on Vercel.
 
 ---
 
@@ -180,12 +181,12 @@ Model evaluation uses **time-series cross-validation** (not a random split — c
 
 ## 💡 Resume Bullet Points
 
-**COVID-19 Healthcare Analytics Dashboard** | Python · Prophet · Monte Carlo · Plotly Dash · Docker · GCP
+**COVID-19 Healthcare Analytics Dashboard** | Python · Prophet · Monte Carlo · Plotly Dash · Docker · Vercel
 
 - Engineered a full end-to-end analytics pipeline ingesting a 417K-row global COVID dataset (Our World in Data) across 248 countries, with automated build-time data preparation, cleaning, and feature engineering
 - Developed a Facebook Prophet time-series forecasting model with 30–90 day horizon and surge detection, quantifying 95% prediction intervals to support hospital resource pre-positioning
 - Added a Monte Carlo scenario simulation (1,000 trajectories) producing a "Case-at-Risk" tail-risk KPI — reframing epidemiological forecasting in the language of Value-at-Risk
-- Built a 3-tab interactive Plotly Dash dashboard and deployed it on Google Cloud Run with Docker and automated CI/CD from GitHub
+- Built a 3-tab interactive Plotly Dash dashboard and deployed it with Docker on Vercel with automated deploys from GitHub
 
 ---
 
@@ -215,4 +216,4 @@ Hannah Ritchie, Edouard Mathieu, et al. (2020) — *Coronavirus Pandemic (COVID-
 
 ---
 
-*Deployed on Google Cloud Run | Auto-deploys from GitHub | Last updated June 2026*
+*Deployed on Vercel | Auto-deploys from GitHub | Last updated December 2026*
