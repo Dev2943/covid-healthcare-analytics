@@ -1,0 +1,32 @@
+# Vercel Container Runtime (https://vercel.com/docs/functions/runtimes/container)
+# Vercel builds this file instead of the Cloud Run Dockerfile.
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install -r requirements.txt
+
+# Prophet 1.1.5 ships a precompiled Stan model, so no compiler is needed.
+# Smoke-test it; only if that fails, fall back to compiling CmdStan
+# (what the Cloud Run Dockerfile always did), keeping the usual image small.
+RUN python -c "import pandas as pd, numpy as np; from prophet import Prophet; \
+df = pd.DataFrame({'ds': pd.date_range('2021-01-01', periods=120), 'y': np.arange(120.0)}); \
+Prophet().fit(df); print('Prophet bundled Stan model OK')" \
+ || (apt-get update && apt-get install -y --no-install-recommends build-essential \
+     && rm -rf /var/lib/apt/lists/* \
+     && python -m cmdstanpy.install_cmdstan)
+
+COPY . .
+
+# Download + trim the COVID dataset at build time → small file, instant startup
+RUN python prepare_data.py
+
+# Vercel sends traffic to port 80 unless a PORT environment variable is set.
+# Each Dash callback is a normal HTTP request, well inside Vercel's 300 s limit.
+EXPOSE 80
+CMD exec gunicorn --bind "0.0.0.0:${PORT:-80}" --workers 1 --threads 8 --timeout 0 --preload dashboard.app:server
